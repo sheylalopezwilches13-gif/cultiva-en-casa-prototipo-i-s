@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cultiva en Casa — Prototipo funcional</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Karla:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --forest:#1F3A2E;
+    --forest-ink:#152920;
+    --moss:#4C7A57;
+    --sprout:#9CC46B;
+    --sprout-deep:#7DAA4E;
+    --soil:#8A5A3B;
+    --bg:#EEF1E6;
+    --card:#FBFAF4;
+    --line: rgba(31,58,46,0.14);
+    --ink:#182A1E;
+    --ink-soft: rgba(24,42,30,0.62);
+    --radius: 18px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Karla', sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    width:100%;
+    max-width:480px;
+    min-height:100vh;
+    background:var(--card);
+    box-shadow:0 30px 60px rgba(21,41,32,0.18);
+    display:flex;
+    flex-direction:column;
+    position:relative;
+    overflow:hidden;
+  }
+  h1,h2,h3{font-family:'Fraunces', serif; margin:0; color:var(--forest-ink);}
+  p{margin:0;}
+
+  /* ---- Top bar: brand + growth journey tracker (signature element) ---- */
+  .topbar{
+    padding:18px 20px 14px;
+    background:var(--forest);
+    color:#F3F1E4;
+    position:sticky;
+    top:0;
+    z-index:20;
+  }
+  .brand-row{display:flex; align-items:center; gap:10px; margin-bottom:14px;}
+  .brand-mark{width:26px;height:26px;flex-shrink:0;}
+  .brand-name{font-family:'Fraunces', serif; font-weight:600; font-size:17px; letter-spacing:0.2px;}
+  .journey{ display:flex; align-items:center; gap:0; }
+  .journey-step{ display:flex; align-items:center; flex:1; }
+  .journey-dot{
+    width:9px;height:9px;border-radius:50%;
+    background:rgba(243,241,228,0.28);
+    flex-shrink:0;
+    transition:background .35s ease, transform .35s ease;
+  }
+  .journey-dot.active{ background:var(--sprout); transform:scale(1.35); }
+  .journey-dot.done{ background:var(--sprout); }
+  .journey-vine{
+    flex:1; height:2px; background:rgba(243,241,228,0.22); margin:0 4px; position:relative; overflow:hidden;
+  }
+  .journey-vine::after{
+    content:''; position:absolute; left:0; top:0; bottom:0; width:0%;
+    background:var(--sprout); transition:width .45s ease;
+  }
+  .journey-vine.grown::after{ width:100%; }
+  .journey-label{
+    font-size:10px; letter-spacing:0.4px; text-transform:uppercase; margin-top:8px;
+    color:rgba(243,241,228,0.55); text-align:center;
+  }
+
+  /* ---- Screens ---- */
+  .screen{ display:none; flex-direction:column; flex:1; animation:fadeIn .35s ease; }
+  .screen.active{ display:flex; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+  .screen-body{ padding:22px 20px 100px; flex:1; }
+
+  /* ---- Hero (Inicio) ---- */
+  .hero-illustration{ width:100%; height:190px; margin-bottom:18px; }
+  .eyebrow{
+    font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:var(--moss); font-weight:700; margin-bottom:8px; display:block;
+  }
+  .hero h1{ font-size:30px; line-height:1.12; margin-bottom:12px; }
+  .hero p.lede{ color:var(--ink-soft); font-size:15px; line-height:1.5; margin-bottom:22px; }
+  .value-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:26px; }
+  .value-card{ background:var(--bg); border-radius:14px; padding:14px; border:1px solid var(--line); }
+  .value-card .n{ font-family:'Fraunces',serif; font-size:20px; color:var(--forest); }
+  .value-card .t{ font-size:11.5px; color:var(--ink-soft); margin-top:2px; line-height:1.3; }
+
+  /* ---- Buttons ---- */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    width:100%; padding:15px 18px; border-radius:100px; border:none;
+    font-family:'Karla', sans-serif; font-weight:700; font-size:14.5px; letter-spacing:0.2px;
+    cursor:pointer; transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .btn-primary{ background:var(--forest); color:#F3F1E4; box-shadow:0 10px 22px rgba(31,58,46,0.28); }
+  .btn-primary:hover{ background:var(--forest-ink); transform:translateY(-1px); }
+  .btn-secondary{ background:transparent; color:var(--forest); border:1.5px solid var(--forest); }
+  .btn-ghost{ background:var(--bg); color:var(--ink); font-weight:600; }
+  .btn:active{ transform:scale(0.98); }
+  .btn[disabled]{ opacity:0.45; cursor:not-allowed; }
+
+  /* ---- Bottom fixed action bar ---- */
+  .action-bar{
+    position:absolute; left:0; right:0; bottom:0; padding:16px 20px 20px;
+    background:linear-gradient(180deg, rgba(251,250,244,0) 0%, var(--card) 32%);
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .back-link{
+    font-size:13px; color:var(--ink-soft); text-decoration:none; display:inline-flex; align-items:center; gap:6px;
+    margin-bottom:14px; cursor:pointer; font-weight:600;
+  }
+
+  /* ---- Catalog ---- */
+  .kit-card{
+    display:flex; gap:14px; background:var(--bg); border-radius:16px; padding:14px; border:1px solid var(--line);
+    margin-bottom:14px; cursor:pointer; transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .kit-card:hover{ transform:translateY(-2px); box-shadow:0 10px 24px rgba(31,58,46,0.12); }
+  .kit-thumb{ width:72px; height:72px; border-radius:12px; flex-shrink:0; }
+  .kit-info{ flex:1; min-width:0; }
+  .kit-info .tag{ font-size:10px; text-transform:uppercase; letter-spacing:.5px; color:var(--soil); font-weight:700; }
+  .kit-info h3{ font-size:16.5px; margin:3px 0 4px; }
+  .kit-info .desc{ font-size:12.5px; color:var(--ink-soft); line-height:1.4; }
+  .kit-price{ font-family:'Fraunces',serif; font-weight:600; font-size:16px; color:var(--forest); margin-top:8px; }
+
+  /* ---- Product detail ---- */
+  .detail-hero{ width:100%; height:220px; border-radius:18px; margin-bottom:18px; }
+  .detail-tag{ font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:var(--soil); font-weight:700; }
+  .detail-title{ font-size:24px; margin:6px 0 10px; }
+  .detail-price{ font-family:'Fraunces',serif; font-size:22px; color:var(--forest); margin-bottom:14px; }
+  .detail-desc{ font-size:14px; color:var(--ink-soft); line-height:1.55; margin-bottom:18px; }
+  .includes{ list-style:none; padding:0; margin:0 0 22px; display:flex; flex-direction:column; gap:9px; }
+  .includes li{ display:flex; align-items:center; gap:10px; font-size:13.5px; }
+  .includes li .dot{ width:7px; height:7px; border-radius:50%; background:var(--sprout-deep); flex-shrink:0; }
+  .qty-row{ display:flex; align-items:center; justify-content:space-between; background:var(--bg); border-radius:100px; padding:8px 8px 8px 18px; margin-bottom:16px; border:1px solid var(--line); }
+  .qty-row span{ font-weight:700; font-size:13.5px; }
+  .qty-controls{ display:flex; align-items:center; gap:14px; }
+  .qty-btn{ width:32px; height:32px; border-radius:50%; border:none; background:var(--forest); color:#fff; font-size:16px; cursor:pointer; }
+  .qty-val{ font-family:'Fraunces',serif; font-weight:600; min-width:16px; text-align:center; }
+
+  /* ---- Cart ---- */
+  .cart-item{ display:flex; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  .cart-thumb{ width:52px; height:52px; border-radius:10px; flex-shrink:0; }
+  .cart-item .ci-name{ font-weight:700; font-size:13.5px; }
+  .cart-item .ci-sub{ font-size:11.5px; color:var(--ink-soft); margin-top:2px; }
+  .cart-item .ci-price{ font-family:'Fraunces',serif; font-weight:600; font-size:14px; margin-left:auto; }
+  .summary-row{ display:flex; justify-content:space-between; font-size:13.5px; padding:6px 0; color:var(--ink-soft); }
+  .summary-row.total{ color:var(--ink); font-weight:700; font-size:16px; padding-top:12px; border-top:1px dashed var(--line); margin-top:6px; }
+  .empty-state{ text-align:center; padding:50px 10px; color:var(--ink-soft); }
+  .empty-state .big{ font-size:40px; margin-bottom:10px; }
+
+  /* ---- Checkout form ---- */
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:12px; font-weight:700; color:var(--ink); margin-bottom:6px; }
+  .field input{
+    width:100%; padding:13px 14px; border-radius:12px; border:1.5px solid var(--line); font-family:'Karla',sans-serif;
+    font-size:14px; background:var(--bg); color:var(--ink);
+  }
+  .field input:focus{ outline:2px solid var(--sprout-deep); border-color:transparent; }
+  .pay-options{ display:flex; flex-direction:column; gap:8px; margin-bottom:20px; }
+  .pay-option{ display:flex; align-items:center; gap:10px; background:var(--bg); border:1.5px solid var(--line); border-radius:12px; padding:13px 14px; cursor:pointer; font-size:13.5px; font-weight:600; }
+  .pay-option.selected{ border-color:var(--forest); background:#E4EDD9; }
+
+  /* ---- Confirmation ---- */
+  .confirm-wrap{ text-align:center; padding:40px 10px 10px; }
+  .confirm-badge{ width:74px; height:74px; margin:0 auto 20px; }
+  .confirm-order{ display:inline-block; background:var(--bg); border-radius:10px; padding:8px 16px; font-family:'Fraunces',serif; font-weight:600; font-size:14px; margin:14px 0 26px; color:var(--forest); }
+
+  /* ---- Guide ---- */
+  .guide-step{ display:flex; gap:14px; margin-bottom:20px; }
+  .guide-num{ width:30px; height:30px; border-radius:50%; background:var(--forest); color:#F3F1E4; display:flex; align-items:center; justify-content:center; font-family:'Fraunces',serif; font-weight:600; font-size:13px; flex-shrink:0; }
+  .guide-step h3{ font-size:14.5px; margin-bottom:4px; }
+  .guide-step p{ font-size:12.5px; color:var(--ink-soft); line-height:1.5; }
+
+  ::-webkit-scrollbar{ width:0px; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <div class="topbar">
+    <div class="brand-row">
+      <svg class="brand-mark" viewBox="0 0 26 26" fill="none">
+        <path d="M13 24C13 24 13 14 13 10C13 6 16 3 21 3C21 8 18 11 13 11" stroke="#9CC46B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M13 11C8 11 5 8 5 3C10 3 13 6 13 10" fill="#9CC46B"/>
+      </svg>
+      <span class="brand-name">Cultiva en Casa</span>
+    </div>
+    <div class="journey" id="journey"></div>
+    <div class="journey-label" id="journeyLabel">Descubrir</div>
+  </div>
+
+  <!-- SCREEN 1: INICIO -->
+  <section class="screen active" data-screen="inicio">
+    <div class="screen-body hero">
+      <svg class="hero-illustration" viewBox="0 0 400 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="200" cy="175" rx="170" ry="10" fill="#1F3A2E" opacity="0.08"/>
+        <path d="M130 175 L145 90 Q150 70 175 70 L225 70 Q250 70 255 90 L270 175 Z" fill="#8A5A3B"/>
+        <path d="M140 175 L153 95 L247 95 L260 175 Z" fill="#A9764F"/>
+        <path d="M200 95 C200 60 175 45 155 40 C158 65 172 82 200 95 Z" fill="#7DAA4E"/>
+        <path d="M200 95 C200 55 230 38 255 35 C250 62 232 82 200 95 Z" fill="#9CC46B"/>
+        <path d="M200 95 C197 65 205 42 200 15" stroke="#4C7A57" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="90" cy="60" r="14" fill="#9CC46B" opacity="0.35"/>
+        <circle cx="320" cy="45" r="9" fill="#8A5A3B" opacity="0.3"/>
+        <circle cx="340" cy="110" r="16" fill="#7DAA4E" opacity="0.25"/>
+      </svg>
+      <span class="eyebrow">Huertas urbanas a domicilio</span>
+      <h1>Tu propia huerta, aunque vivas en un apartamento pequeño</h1>
+      <p class="lede">Kits listos para sembrar, con guía digital de cultivo incluida. Elige tu kit, recíbelo en casa y empieza a cosechar en semanas.</p>
+      <div class="value-grid">
+        <div class="value-card"><div class="n">2</div><div class="t">Kits para empezar: Básico y Premium</div></div>
+        <div class="value-card"><div class="n">100%</div><div class="t">Acompañamiento con guía digital</div></div>
+      </div>
+    </div>
+    <div class="action-bar">
+      <button class="btn btn-primary" onclick="goTo('catalogo')">Ver catálogo →</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: CATALOGO -->
+  <section class="screen" data-screen="catalogo">
+    <div class="screen-body">
+      <span class="back-link" onclick="goTo('inicio')">← Inicio</span>
+      <h2 style="font-size:22px; margin-bottom:6px;">Elige tu kit</h2>
+      <p style="font-size:13.5px; color:var(--ink-soft); margin-bottom:20px;">Ambos incluyen semillas, sustrato y acceso a la guía digital de cultivo.</p>
+      <div id="catalogList"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: DETALLE -->
+  <section class="screen" data-screen="detalle">
+    <div class="screen-body">
+      <span class="back-link" onclick="goTo('catalogo')">← Catálogo</span>
+      <svg class="detail-hero" id="detailHero" viewBox="0 0 400 220"></svg>
+      <span class="detail-tag" id="detailTag"></span>
+      <h2 class="detail-title" id="detailTitle"></h2>
+      <div class="detail-price" id="detailPrice"></div>
+      <p class="detail-desc" id="detailDesc"></p>
+      <ul class="includes" id="detailIncludes"></ul>
+      <div class="qty-row">
+        <span>Cantidad</span>
+        <div class="qty-controls">
+          <button class="qty-btn" onclick="changeQty(-1)">−</button>
+          <span class="qty-val" id="qtyVal">1</span>
+          <button class="qty-btn" onclick="changeQty(1)">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="action-bar">
+      <button class="btn btn-primary" onclick="addToCart()">Agregar al carrito</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 4: CARRITO -->
+  <section class="screen" data-screen="carrito">
+    <div class="screen-body">
+      <span class="back-link" onclick="goTo('catalogo')">← Seguir viendo kits</span>
+      <h2 style="font-size:22px; margin-bottom:16px;">Tu carrito</h2>
+      <div id="cartList"></div>
+      <div id="cartSummary" style="margin-top:8px;"></div>
+    </div>
+    <div class="action-bar" id="cartAction">
+      <button class="btn btn-primary" onclick="goTo('checkout')" id="checkoutBtn">Ir a pagar →</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 5: CHECKOUT -->
+  <section class="screen" data-screen="checkout">
+    <div class="screen-body">
+      <span class="back-link" onclick="goTo('carrito')">← Carrito</span>
+      <h2 style="font-size:22px; margin-bottom:18px;">Datos de entrega</h2>
+      <div class="field"><label>Nombre completo</label><input type="text" placeholder="Ej. Isabel Fernández" id="fName"></div>
+      <div class="field"><label>Dirección de entrega</label><input type="text" placeholder="Barrio, calle, apto" id="fAddr"></div>
+      <div class="field"><label>Ciudad</label><input type="text" placeholder="Barranquilla" id="fCity" value="Barranquilla"></div>
+      <h3 style="font-size:15px; margin:22px 0 12px;">Método de pago</h3>
+      <div class="pay-options" id="payOptions">
+        <div class="pay-option selected" data-pay="Contraentrega" onclick="selectPay(this)">💵 Pago contraentrega</div>
+        <div class="pay-option" data-pay="Transferencia" onclick="selectPay(this)">🏦 Transferencia / Nequi</div>
+        <div class="pay-option" data-pay="Tarjeta" onclick="selectPay(this)">💳 Tarjeta débito/crédito</div>
+      </div>
+    </div>
+    <div class="action-bar">
+      <button class="btn btn-primary" onclick="confirmOrder()">Confirmar compra</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 6: CONFIRMACION -->
+  <section class="screen" data-screen="confirmacion">
+    <div class="screen-body">
+      <div class="confirm-wrap">
+        <svg class="confirm-badge" viewBox="0 0 74 74" fill="none">
+          <circle cx="37" cy="37" r="37" fill="#7DAA4E"/>
+          <path d="M22 38L32 48L52 26" stroke="#FBFAF4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h2 style="font-size:22px;">¡Tu huerta va en camino!</h2>
+        <p style="font-size:13.5px; color:var(--ink-soft); margin-top:8px;">Te escribiremos por WhatsApp para coordinar la entrega.</p>
+        <div class="confirm-order" id="orderNumber"></div>
+      </div>
+    </div>
+    <div class="action-bar">
+      <button class="btn btn-primary" onclick="goTo('guia')">Acceder a la guía digital de cultivo 🌱</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 7: GUIA -->
+  <section class="screen" data-screen="guia">
+    <div class="screen-body">
+      <span class="eyebrow">Guía digital de cultivo</span>
+      <h2 style="font-size:22px; margin-bottom:18px;">Del sustrato a la cosecha</h2>
+      <div class="guide-step">
+        <div class="guide-num">1</div>
+        <div><h3>Prepara y siembra</h3><p>Ubica tu kit donde reciba luz indirecta. Humedece el sustrato y siembra las semillas a la profundidad indicada en cada sobre.</p></div>
+      </div>
+      <div class="guide-step">
+        <div class="guide-num">2</div>
+        <div><h3>Riega según el calendario</h3><p>Te enviamos recordatorios de riego por WhatsApp según la especie que elegiste.</p></div>
+      </div>
+      <div class="guide-step">
+        <div class="guide-num">3</div>
+        <div><h3>Acompañamiento en vivo</h3><p>Ante cualquier duda, escríbenos por el chat de soporte y un mentor de Cultiva en Casa te responde.</p></div>
+      </div>
+      <div class="guide-step">
+        <div class="guide-num">4</div>
+        <div><h3>Cosecha y comparte</h3><p>En 4 a 8 semanas, según la especie, estarás listo para cosechar tus primeros productos.</p></div>
+      </div>
+    </div>
+    <div class="action-bar">
+      <button class="btn btn-secondary" onclick="restart()">Volver al inicio</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const KITS = {
+  basico: {
+    tag: 'Kit Básico',
+    title: 'Kit Básico — Aromáticas',
+    price: 59900,
+    desc: 'Ideal para empezar: albahaca, cilantro y perejil en materas compactas, pensadas para balcones y ventanas de apartamento.',
+    includes: ['3 semilleros con sustrato listo para sembrar', 'Semillas de albahaca, cilantro y perejil', 'Guía digital de cultivo (paso a paso)', 'Soporte por WhatsApp durante 4 semanas'],
+    colorA:'#7DAA4E', colorB:'#9CC46B'
+  },
+  premium: {
+    tag: 'Kit Premium',
+    title: 'Kit Premium — Huerta Completa',
+    price: 89900,
+    desc: 'Para quienes quieren ir más allá: variedad ampliada de hortalizas y aromáticas, materas más grandes y acompañamiento extendido.',
+    includes: ['6 semilleros con sustrato premium', 'Semillas de tomate cherry, lechuga, albahaca, cilantro, perejil y menta', 'Guía digital de cultivo avanzada', 'Soporte por WhatsApp durante 8 semanas', 'Kit de herramientas básicas de jardinería'],
+    colorA:'#4C7A57', colorB:'#7DAA4E'
+  }
+};
+
+const JOURNEY = ['inicio','catalogo','detalle','carrito','checkout','confirmacion','guia'];
+const JOURNEY_LABELS = { inicio:'Descubrir', catalogo:'Explorar catálogo', detalle:'Elegir kit', carrito:'Revisar carrito', checkout:'Pagar', confirmacion:'Confirmación', guia:'Cultivar' };
+// Visual step groups collapse detalle into "elegir" stage for the tracker (5 stages)
+const STAGE_OF = { inicio:0, catalogo:1, detalle:1, carrito:2, checkout:3, confirmacion:4, guia:4 };
+const NUM_STAGES = 5;
+
+let cart = [];
+let currentDetailKit = null;
+let currentQty = 1;
+let selectedPay = 'Contraentrega';
+
+function money(n){ return '$' + n.toLocaleString('es-CO'); }
+
+function renderJourney(screenName){
+  const stage = STAGE_OF[screenName];
+  const el = document.getElementById('journey');
+  el.innerHTML = '';
+  for(let i=0;i<NUM_STAGES;i++){
+    const dot = document.createElement('div');
+    dot.className = 'journey-dot' + (i===stage ? ' active' : (i<stage ? ' done' : ''));
+    el.appendChild(dot);
+    if(i < NUM_STAGES-1){
+      const vine = document.createElement('div');
+      vine.className = 'journey-vine' + (i<stage ? ' grown' : '');
+      el.appendChild(vine);
+    }
+  }
+  document.getElementById('journeyLabel').textContent = JOURNEY_LABELS[screenName];
+}
+
+function goTo(screenName){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelector(`.screen[data-screen="${screenName}"]`).classList.add('active');
+  renderJourney(screenName);
+  if(screenName === 'catalogo') renderCatalog();
+  if(screenName === 'carrito') renderCart();
+  document.getElementById('app').scrollTop = 0;
+}
+
+function kitIllustration(kit){
+  return `
+    <rect width="400" height="220" rx="18" fill="${kit.colorA}" opacity="0.12"/>
+    <ellipse cx="200" cy="195" rx="140" ry="10" fill="#1F3A2E" opacity="0.08"/>
+    <path d="M150 195 L162 120 Q165 105 185 105 L215 105 Q235 105 238 120 L250 195 Z" fill="#8A5A3B"/>
+    <path d="M158 195 L168 122 L232 122 L242 195 Z" fill="#A9764F"/>
+    <path d="M200 122 C200 90 178 75 160 68 C164 90 176 108 200 122 Z" fill="${kit.colorA}"/>
+    <path d="M200 122 C200 85 226 68 248 63 C242 90 226 108 200 122 Z" fill="${kit.colorB}"/>
+    <path d="M200 122 C197 95 205 75 200 50" stroke="${kit.colorA}" stroke-width="4" stroke-linecap="round"/>
+  `;
+}
+
+function renderCatalog(){
+  const list = document.getElementById('catalogList');
+  list.innerHTML = '';
+  Object.entries(KITS).forEach(([id, kit]) => {
+    const card = document.createElement('div');
+    card.className = 'kit-card';
+    card.onclick = () => openDetail(id);
+    card.innerHTML = `
+      <svg class="kit-thumb" viewBox="0 0 400 220">${kitIllustration(kit)}</svg>
+      <div class="kit-info">
+        <div class="tag">${kit.tag}</div>
+        <h3>${kit.title.split('—')[1] || kit.title}</h3>
+        <div class="desc">${kit.desc}</div>
+        <div class="kit-price">${money(kit.price)}</div>
+      </div>`;
+    list.appendChild(card);
+  });
+}
+
+function openDetail(id){
+  currentDetailKit = id;
+  currentQty = 1;
+  const kit = KITS[id];
+  document.getElementById('detailHero').innerHTML = kitIllustration(kit);
+  document.getElementById('detailTag').textContent = kit.tag;
+  document.getElementById('detailTitle').textContent = kit.title.split('—')[1]?.trim() || kit.title;
+  document.getElementById('detailPrice').textContent = money(kit.price);
+  document.getElementById('detailDesc').textContent = kit.desc;
+  const inc = document.getElementById('detailIncludes');
+  inc.innerHTML = kit.includes.map(i => `<li><span class="dot"></span>${i}</li>`).join('');
+  document.getElementById('qtyVal').textContent = currentQty;
+  goTo('detalle');
+}
+
+function changeQty(delta){
+  currentQty = Math.max(1, currentQty + delta);
+  document.getElementById('qtyVal').textContent = currentQty;
+}
+
+function addToCart(){
+  const existing = cart.find(i => i.id === currentDetailKit);
+  if(existing){ existing.qty += currentQty; }
+  else{ cart.push({ id: currentDetailKit, qty: currentQty }); }
+  goTo('carrito');
+}
+
+function changeCartQty(id, delta){
+  const item = cart.find(i => i.id === id);
+  if(!item) return;
+  item.qty += delta;
+  if(item.qty <= 0){ cart = cart.filter(i => i.id !== id); }
+  renderCart();
+}
+
+function renderCart(){
+  const list = document.getElementById('cartList');
+  const summary = document.getElementById('cartSummary');
+  const actionBar = document.getElementById('cartAction');
+  if(cart.length === 0){
+    list.innerHTML = `<div class="empty-state"><div class="big">🌱</div><p>Tu carrito está vacío.<br>Explora el catálogo para elegir tu kit.</p></div>`;
+    summary.innerHTML = '';
+    actionBar.innerHTML = `<button class="btn btn-primary" onclick="goTo('catalogo')">Ver catálogo</button>`;
+    return;
+  }
+  list.innerHTML = cart.map(item => {
+    const kit = KITS[item.id];
+    return `<div class="cart-item">
+      <svg class="cart-thumb" viewBox="0 0 400 220">${kitIllustration(kit)}</svg>
+      <div>
+        <div class="ci-name">${kit.tag}</div>
+        <div class="ci-sub">
+          <span class="qty-controls" style="display:inline-flex; gap:8px; align-items:center;">
+            <button class="qty-btn" style="width:22px;height:22px;font-size:12px;" onclick="changeCartQty('${item.id}',-1)">−</button>
+            ${item.qty}
+            <button class="qty-btn" style="width:22px;height:22px;font-size:12px;" onclick="changeCartQty('${item.id}',1)">+</button>
+          </span>
+        </div>
+      </div>
+      <div class="ci-price">${money(kit.price * item.qty)}</div>
+    </div>`;
+  }).join('');
+
+  const subtotal = cart.reduce((sum, item) => sum + KITS[item.id].price * item.qty, 0);
+  const envio = 12000;
+  const total = subtotal + envio;
+  summary.innerHTML = `
+    <div class="summary-row"><span>Subtotal</span><span>${money(subtotal)}</span></div>
+    <div class="summary-row"><span>Envío</span><span>${money(envio)}</span></div>
+    <div class="summary-row total"><span>Total</span><span>${money(total)}</span></div>
+  `;
+  actionBar.innerHTML = `<button class="btn btn-primary" onclick="goTo('checkout')">Ir a pagar →</button>`;
+}
+
+function selectPay(el){
+  document.querySelectorAll('.pay-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedPay = el.dataset.pay;
+}
+
+function confirmOrder(){
+  const orderNum = 'CEC-' + Math.floor(1000 + Math.random()*9000);
+  document.getElementById('orderNumber').textContent = 'Pedido ' + orderNum + ' · ' + selectedPay;
+  goTo('confirmacion');
+}
+
+function restart(){
+  cart = [];
+  goTo('inicio');
+}
+
+// init
+renderJourney('inicio');
+renderCatalog();
+</script>
+</body>
+</html>
